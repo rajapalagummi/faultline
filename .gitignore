@@ -5,3 +5,6 @@ __pycache__/
 .DS_Store
 target/
 .fl-stream/
+dbt/target/
+dbt/logs/
+.fl-model/

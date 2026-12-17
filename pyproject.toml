@@ -2,7 +2,7 @@
 name = "faultline"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["faultline-core", "fl-ingest", "fl-stream"]
+dependencies = ["faultline-core", "fl-ingest", "fl-stream", "fl-model"]
 
 [tool.uv]
 package = false
@@ -14,6 +14,7 @@ members = ["packages/*"]
 faultline-core = { workspace = true }
 fl-ingest = { workspace = true }
 fl-stream = { workspace = true }
+fl-model = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -21,6 +22,7 @@ dev = [
     "ruff>=0.8",
     "pyright>=1.1.390",
     "mongomock>=4.3.0",
+    "pandas-stubs>=3.1.2.261202",
 ]
 
 [tool.ruff]

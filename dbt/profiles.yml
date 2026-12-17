@@ -1,0 +1,14 @@
+faultline:
+  target: duckdb
+  outputs:
+    duckdb:
+      type: duckdb
+      path: "{{ env_var('FL_DUCKDB_PATH', '.fl-model/warehouse.duckdb') }}"
+      threads: 4
+    bigquery:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('FL_BQ_PROJECT', 'unset') }}"
+      dataset: "{{ env_var('FL_BQ_DATASET', 'faultline') }}"
+      location: "{{ env_var('FL_BQ_LOCATION', 'US') }}"
+      threads: 4

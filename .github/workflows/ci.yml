@@ -78,3 +78,16 @@ jobs:
           path: |
             results/stream_proof_20000.json
             .fl-stream/job.log
+
+  model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --python 3.12
+      - run: uv run fl-model prove --users 10000
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: model-proof
+          path: results/model_proof_duckdb_10000.json

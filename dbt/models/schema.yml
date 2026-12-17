@@ -1,0 +1,63 @@
+models:
+  - name: fct_events
+    description: One row per product event, deduplicated on event_id. Incremental on load time, so late events land in the load that delivers them.
+    columns:
+      - name: event_id
+        data_tests: [unique, not_null]
+      - name: user_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_users')
+                field: user_id
+      - name: event_name
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [app_open, onboarding_step, feature_use, agent_request, upgrade_click]
+      - name: platform
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [web, desktop, ios, android]
+
+  - name: fct_agent_interactions
+    description: One row per AI agent request with latency, tokens, cost and outcome.
+    columns:
+      - name: interaction_id
+        data_tests: [unique, not_null]
+      - name: cost_usd
+        data_tests: [not_null]
+
+  - name: fct_sessions
+    description: Sessions built from events; a new session starts after more than 30 minutes without an event.
+    columns:
+      - name: session_id
+        data_tests: [unique, not_null]
+
+  - name: dim_users
+    description: Current version of each user with their experiment variant.
+    columns:
+      - name: user_id
+        data_tests: [unique, not_null]
+
+  - name: dim_users_history
+    description: Every recorded plan version per user (SCD Type 2). Changes between two loads collapse into the latest one.
+
+  - name: dim_date
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+
+  - name: mart_funnel
+    description: Signup cohort funnel by day and platform. Activated means a feature was used within 7 days; converted means an upgrade within 14 days of signup.
+
+  - name: mart_retention
+    description: Weekly retention by signup cohort week, platform and app version. Week 0 is the signup week; the latest cohorts have fewer observable weeks.
+
+  - name: mart_experiment
+    description: Readout for onboarding_v2. Only users with 14 full days after signup are counted. Lift is treatment rate minus control rate with a 95% normal-approximation interval. A chi-square above 10.83 (p < 0.001) on the 50/50 split flags a sample ratio mismatch.
+
+  - name: mart_agent_daily
+    description: Daily agent quality and cost by model and feature, with exact median and 95th percentile latency.

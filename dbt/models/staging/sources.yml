@@ -1,0 +1,12 @@
+sources:
+  - name: raw
+    schema: "{{ env_var('FL_BQ_RAW_DATASET', 'raw') }}"
+    tables:
+      - name: users
+        description: Current state of every user, replaced on each load from the application database.
+      - name: events
+        description: Product events appended per load; may contain late and duplicate events.
+      - name: agent_interactions
+        description: AI agent requests appended per load; may contain late and duplicate rows.
+      - name: experiment_assignments
+        description: Experiment variant assigned to each user at signup.

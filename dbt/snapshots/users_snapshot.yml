@@ -1,0 +1,8 @@
+snapshots:
+  - name: users_snapshot
+    relation: source('raw', 'users')
+    description: Type 2 history of users; a new version is recorded whenever updated_at moves forward.
+    config:
+      unique_key: user_id
+      strategy: timestamp
+      updated_at: updated_at

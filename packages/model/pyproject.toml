@@ -1,0 +1,21 @@
+[project]
+name = "fl-model"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "duckdb>=1.1",
+    "dbt-core>=1.9",
+    "dbt-duckdb>=1.9",
+]
+
+[project.optional-dependencies]
+bigquery = ["dbt-bigquery>=1.9", "google-cloud-bigquery[pandas]>=3.25"]
+
+[project.scripts]
+fl-model = "fl_model.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

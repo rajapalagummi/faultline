@@ -8,7 +8,7 @@ Contract-driven data engineering tools that are built to survive crashes, reruns
 |---|------|-------|--------|
 | 1 | `fl-ingest`: reliable batch ingestion | Beginner | **Released** |
 | 2 | `fl-stream`: product event streaming (Kafka, Spark Structured Streaming in Scala) | Intermediate | **Released** |
-| 3 | `fl-model`: dimensional models and metric layer (dbt, BigQuery) | Advanced | Planned |
+| 3 | `fl-model`: dimensional models and metric layer (dbt, BigQuery) | Advanced | **Released** |
 | 4 | `fl-lake`: medallion lakehouse (Databricks, Delta Lake, PySpark) | Expert | Planned |
 | 5 | `fl-guard`: quality, lineage and observability control plane | Staff | Planned |
 
@@ -218,3 +218,84 @@ uv run fl-stream run
 - The dead-letter topic is at-least-once; the dead-letter table is exactly-once.
 - Each micro-batch is collected to the driver before the Postgres write, so `--max-offsets` bounds batch size; scale-out writes belong to `fl-lake`.
 - Runs on local Spark (`local[2]`).
+
+# fl-model
+
+A dbt project that turns raw product data into a star schema and product metrics, with the same SQL running on DuckDB and BigQuery. A product simulator plants known business effects, and the proof checks that every table is exactly right and that the marts surface every effect.
+
+```mermaid
+flowchart LR
+    R[(raw: users, events, agent_interactions, experiment_assignments)] --> S[staging views]
+    R --> SN[users_snapshot: SCD Type 2]
+    S --> F[fct_events, fct_agent_interactions: incremental, partitioned, clustered]
+    F --> SE[fct_sessions]
+    SN --> D[dim_users, dim_users_history]
+    F & D --> M[mart_funnel, mart_retention, mart_experiment, mart_agent_daily]
+```
+
+| Layer | Models |
+|-------|--------|
+| Facts | `fct_events` and `fct_agent_interactions` (incremental on load time, deduplicated; partitioned by date and clustered on BigQuery), `fct_sessions` (new session after more than 30 minutes idle) |
+| Dimensions | `dim_users`, `dim_users_history` (SCD Type 2 from a dbt snapshot), `dim_date` |
+| Marts | Signup funnel, weekly retention cohorts by platform and app version, experiment readout with lift, 95% interval and sample-ratio check, daily agent quality (success rate, exact p50 and p95 latency, cost per interaction) |
+| Tests | 17 dbt tests: keys, accepted values, relationships, funnel ordering, sample-ratio mismatch |
+
+Each mart's assumptions are written in `dbt/models/schema.yml` and show up in `dbt docs`.
+
+## How it proves it
+
+`fl-model prove` simulates a product with an AI assistant and plants four effects: a +3.0 point A/B conversion lift, a 40% drop in daily return rate for one Android release, a 1.6x latency slowdown on the large model, and a 2x cost increase on the code feature. Then it:
+
+1. Loads the first 6 weeks, takes a snapshot and builds everything.
+2. Loads the last 2 weeks with late events, duplicate events and changed user plans, then builds incrementally.
+3. Rebuilds every table independently in pandas and compares it row by row with the warehouse.
+4. Rebuilds the incremental facts from scratch and checks they equal the incremental result.
+5. Reads the four planted effects back out of the marts.
+
+Deliberately broken SQL fails the proof. Removing deduplication, changing the session gap to 10 minutes, and using `>=` instead of `>` at exactly 30 minutes were each caught.
+
+## Results
+
+Measured on DuckDB with `fl-model prove --users 10000` ([results/model_proof_duckdb_10000.json](results/model_proof_duckdb_10000.json)). Every check passed, and all 17 dbt tests passed on both builds.
+
+| Table | Rows | Matches independent rebuild |
+|-------|------|-----------------------------|
+| fct_events | 421,915 | yes |
+| fct_agent_interactions | 117,162 | yes |
+| fct_sessions | 78,238 | yes |
+| dim_users / dim_users_history | 10,000 / 10,142 | yes |
+| mart_funnel / mart_retention / mart_agent_daily | 196 / 140 / 672 | yes |
+| mart_experiment | 1 | yes |
+
+| Planted effect | Planted | Found in marts |
+|----------------|---------|----------------|
+| A/B conversion lift | +3.0 points | +3.24 points, 95% interval 1.95 to 4.53, z = 4.93 |
+| Android release retention drop | 40% lower daily return | 28% lower week-1 retention (0.598 vs 0.829) |
+| Large-model latency | 1.6x | 1.58x median daily p95 |
+| Code-feature cost | 2.0x | 2.01x cost per interaction |
+
+The incremental build absorbed 5,913 late or duplicate events and still equals a full rebuild.
+
+## Running it
+
+```bash
+uv sync
+uv run fl-model prove --users 10000
+```
+
+On BigQuery (the GCP free trial covers it):
+
+```bash
+gcloud auth application-default login
+uv pip install "dbt-bigquery>=1.9" "google-cloud-bigquery[pandas]>=3.25"
+export FL_BQ_PROJECT=your-project-id
+uv run fl-model prove --target bigquery --users 10000
+```
+
+The BigQuery run also reports bytes scanned for a one-day query against the partitioned fact table versus the raw table.
+
+## Limitations
+
+- The BigQuery target has not been run yet; the DuckDB results above are the verified ones.
+- Week-1 retention captures the planted daily drop only partly, because a user counts as retained after one active day.
+- Plan changes between two loads collapse into one SCD2 version, as with any snapshot-based history.

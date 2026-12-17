@@ -1,0 +1,25 @@
+name: faultline
+version: "0.1.0"
+config-version: 2
+profile: faultline
+
+flags:
+  send_anonymous_usage_stats: false
+
+model-paths: ["models"]
+snapshot-paths: ["snapshots"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+
+vars:
+  start_date: "2026-01-05"
+  end_ts: "2026-03-02 00:00:00"
+
+models:
+  faultline:
+    staging:
+      +materialized: view
+    core:
+      +materialized: table
+    marts:
+      +materialized: table

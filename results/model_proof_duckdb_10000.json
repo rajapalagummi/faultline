@@ -1,0 +1,146 @@
+{
+  "target": "duckdb",
+  "users": 10000,
+  "seed": 7,
+  "passed": true,
+  "checks": {
+    "first_build_passed": true,
+    "incremental_build_passed": true,
+    "every_table_matches_independent_calculation": true,
+    "incremental_equals_full_refresh": true,
+    "experiment_lift_detected": true,
+    "release_retention_drop_detected": true,
+    "latency_regression_detected": true,
+    "cost_spike_detected": true
+  },
+  "volumes": {
+    "events": 421915,
+    "agent_interactions": 117162,
+    "batch_2_late_or_duplicate_events": 5913
+  },
+  "builds": {
+    "first": {
+      "exit_code": 0,
+      "statuses": {
+        "success": 14,
+        "pass": 17
+      },
+      "failed": []
+    },
+    "incremental": {
+      "exit_code": 0,
+      "statuses": {
+        "success": 14,
+        "pass": 17
+      },
+      "failed": []
+    }
+  },
+  "exactness": {
+    "fct_sessions": {
+      "expected": 78238,
+      "actual": 78238,
+      "missing": 0,
+      "unexpected": 0,
+      "mismatched": 0
+    },
+    "dim_users": {
+      "expected": 10000,
+      "actual": 10000,
+      "missing": 0,
+      "unexpected": 0,
+      "mismatched": 0
+    },
+    "mart_funnel": {
+      "expected": 196,
+      "actual": 196,
+      "missing": 0,
+      "unexpected": 0,
+      "mismatched": 0
+    },
+    "mart_retention": {
+      "expected": 140,
+      "actual": 140,
+      "missing": 0,
+      "unexpected": 0,
+      "mismatched": 0
+    },
+    "mart_experiment": {
+      "expected": 1,
+      "actual": 1,
+      "missing": 0,
+      "unexpected": 0,
+      "mismatched": 0
+    },
+    "mart_agent_daily": {
+      "expected": 672,
+      "actual": 672,
+      "missing": 0,
+      "unexpected": 0,
+      "mismatched": 0
+    },
+    "dim_users_history": {
+      "expected": 10142,
+      "actual": 10142,
+      "missing": 0,
+      "unexpected": 0,
+      "mismatched": 0
+    },
+    "fct_events": {
+      "expected": 421915,
+      "actual": 421915,
+      "missing": 0,
+      "unexpected": 0,
+      "mismatched": 0
+    },
+    "fct_agent_interactions": {
+      "expected": 117162,
+      "actual": 117162,
+      "missing": 0,
+      "unexpected": 0,
+      "mismatched": 0
+    }
+  },
+  "incremental_vs_full_refresh": {
+    "fct_events": {
+      "only_incremental": 0,
+      "only_full": 0,
+      "rows_incremental": 421915
+    },
+    "fct_agent_interactions": {
+      "only_incremental": 0,
+      "only_full": 0,
+      "rows_incremental": 117162
+    }
+  },
+  "planted_truths": {
+    "experiment": {
+      "planted_lift": 0.03,
+      "measured_lift": 0.0324,
+      "ci": [
+        0.0195,
+        0.0453
+      ],
+      "z_score": 4.93,
+      "srm_chi_square": 5.858
+    },
+    "release_retention": {
+      "planted_relative_drop": 0.4,
+      "week1_new_version": 0.5976,
+      "week1_previous_versions": 0.829,
+      "measured_relative_drop": 0.2791
+    },
+    "latency_regression": {
+      "planted_factor": 1.6,
+      "median_daily_p95_before": 1533.5,
+      "median_daily_p95_after": 2429.4,
+      "measured_factor": 1.584
+    },
+    "cost_spike": {
+      "planted_factor": 2.0,
+      "measured_factor": 2.007
+    }
+  },
+  "partition_pruning": null,
+  "seconds": 73.8
+}
