@@ -3,11 +3,11 @@
   "fault_rate": 0.02,
   "seed": 7,
   "batch_size": 2500,
-  "passed": false,
+  "passed": true,
   "checks": {
     "crash_mid_copy_killed": true,
-    "crash_before_commit_killed": false,
-    "crash_after_merge_killed": false,
+    "crash_before_commit_killed": true,
+    "crash_after_merge_killed": true,
     "recovery_run_succeeded": true,
     "rerun_loaded_nothing_new": true,
     "late_updates_applied": true,
@@ -97,17 +97,17 @@
           "rows_in": 0,
           "rows_loaded": 0,
           "rows_quarantined": 0,
-          "seconds": 0.01,
+          "seconds": 0.0,
           "rows_per_second": 0
         },
         {
           "dataset": "events",
-          "batches": 0,
-          "rows_in": 0,
-          "rows_loaded": 0,
-          "rows_quarantined": 0,
-          "seconds": 0.02,
-          "rows_per_second": 0
+          "batches": 17,
+          "rows_in": 86700,
+          "rows_loaded": 79933,
+          "rows_quarantined": 6693,
+          "seconds": 1.2,
+          "rows_per_second": 72373
         }
       ]
     },
@@ -151,7 +151,7 @@
           "rows_loaded": 120,
           "rows_quarantined": 0,
           "seconds": 0.02,
-          "rows_per_second": 5775
+          "rows_per_second": 6035
         },
         {
           "dataset": "agent_interactions",
@@ -160,7 +160,7 @@
           "rows_loaded": 120,
           "rows_quarantined": 0,
           "seconds": 0.01,
-          "rows_per_second": 9173
+          "rows_per_second": 9427
         },
         {
           "dataset": "events",
@@ -168,7 +168,7 @@
           "rows_in": 0,
           "rows_loaded": 0,
           "rows_quarantined": 0,
-          "seconds": 0.02,
+          "seconds": 0.01,
           "rows_per_second": 0
         }
       ]
@@ -181,5 +181,5 @@
     "rows_after": 4920,
     "drift_logged": true
   },
-  "seconds": 9.4
+  "seconds": 8.2
 }

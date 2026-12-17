@@ -116,9 +116,11 @@ def prove(
     copy_target = next((c.name for c in contracts if c.kind == "blob"), names[-1])
     commit_target = next((c.name for c in contracts if c.kind == "mongo"), names[-1])
     cli(["init", "--contracts", str(contracts_dir)])
-    crash_copy, _ = cli(base, crash=f"{copy_target}:3:copy")
-    crash_commit, _ = cli(base, crash=f"{commit_target}:2:commit")
-    crash_merge, _ = cli(base, crash=f"{copy_target}:2:merge")
+    plan = sorted(
+        [(copy_target, 3, "copy"), (commit_target, 2, "commit"), (copy_target, 2, "merge")],
+        key=lambda p: names.index(p[0]),
+    )
+    crashes = {stage: cli(base, crash=f"{t}:{n}:{stage}")[0] for t, n, stage in plan}
     recovery, recovery_summary = cli(base)
     rerun, rerun_summary = cli(base)
     updates = late_updates(s, contracts, truth, max(rows // 1000, 20), seed_value)
@@ -127,9 +129,9 @@ def prove(
     drift = drift_halts(s, contracts, base)
     rerun_rows = sum(d["rows_in"] for d in rerun_summary.get("datasets", []))
     checks = {
-        "crash_mid_copy_killed": crash_copy == 137,
-        "crash_before_commit_killed": crash_commit == 137,
-        "crash_after_merge_killed": crash_merge == 137,
+        "crash_mid_copy_killed": crashes["copy"] == 137,
+        "crash_before_commit_killed": crashes["commit"] == 137,
+        "crash_after_merge_killed": crashes["merge"] == 137,
         "recovery_run_succeeded": recovery == 0,
         "rerun_loaded_nothing_new": rerun == 0 and rerun_rows == 0,
         "late_updates_applied": late == 0,
