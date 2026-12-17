@@ -51,7 +51,15 @@ Batch ingestion from PostgreSQL, MongoDB and Azure Blob Storage into a PostgreSQ
 
 ## Results
 
-Run `fl-ingest prove --rows 100000` and record the numbers from `results/proof_100000.json` here: rows per dataset, faults planted and caught, duplicates planted, and throughput from the recovery run.
+Measured by `fl-ingest prove --rows 100000` ([results/proof_100000.json](results/proof_100000.json)): 132,500 source records, 3 crash points, 240 late upstream updates. Every check passed.
+
+| Dataset | Source | Rows loaded | Faults planted | Caught | False rejects | Duplicates planted |
+|---------|--------|-------------|----------------|--------|---------------|--------------------|
+| users | PostgreSQL | 4,920 | 100 | 100 | 0 | 0 |
+| agent_interactions | MongoDB | 24,520 | 508 | 508 | 0 | 500 |
+| events | Azure Blob | 93,201 | 7,034 (5,100 from one drifted file) | 7,034 | 0 | 2,000 |
+
+The recovery run loaded 86,700 event rows in 1.2 seconds (72,373 rows/s) on a MacBook with PostgreSQL in Docker. Renaming a source column stopped the load with exit code 2 and left the warehouse unchanged.
 
 ## Architecture
 
@@ -176,6 +184,22 @@ flowchart LR
 4. Compares every landed event, every dead-letter reason and every window count and total against the ground truth, and records latency and throughput in `results/stream_proof_<rows>.json`.
 
 The validation and window logic in `StreamJob.scala` was also checked on Spark 4.0 against 20,000 generated events using a file source in place of Kafka. All 19,701 valid events, all 500 dead-letter reasons and all 11,396 windows matched the planted truth, and all 100 too-late events were reported as dropped.
+
+## Results
+
+Measured by `fl-stream prove --rows 50000 --restart-broker "docker compose restart kafka"` ([results/stream_proof_50000.json](results/stream_proof_50000.json)). The Spark job was killed with SIGKILL after landing 9,538 events, and the Kafka broker was restarted when the job came back. Every check passed.
+
+| Measure | Planted / expected | Landed |
+|---------|--------------------|--------|
+| Events sent | 51,501 | |
+| Valid unique events | 49,251 | 49,251 (0 missing, 0 extra, 0 value mismatches) |
+| Duplicates | 1,000 | 0 counted twice |
+| Late events within the watermark | 1,000 | all counted in the right minute |
+| Events later than the watermark | 250 | 250 dropped and reported |
+| Dead-letter rows (malformed or invalid) | 1,250 | 1,250 with exact reasons |
+| One-minute windows | 28,427 | 28,427 exact counts and totals |
+
+The Java producer sent each 25,625-event phase at 18,504 to 28,782 events/s with 0 failures. Latency in this run (median 61 s) measures backlog after the crash and broker restart under a cap of 2,500 events per 2-second trigger, not steady-state speed.
 
 ## Running it
 
