@@ -1,0 +1,185 @@
+{
+  "rows": 100000,
+  "fault_rate": 0.02,
+  "seed": 7,
+  "batch_size": 2500,
+  "passed": false,
+  "checks": {
+    "crash_mid_copy_killed": true,
+    "crash_before_commit_killed": false,
+    "crash_after_merge_killed": false,
+    "recovery_run_succeeded": true,
+    "rerun_loaded_nothing_new": true,
+    "late_updates_applied": true,
+    "no_missing_rows": true,
+    "no_unexpected_rows": true,
+    "no_value_mismatches": true,
+    "no_duplicate_keys": true,
+    "every_fault_quarantined": true,
+    "no_false_quarantines": true,
+    "drift_halted_load": true,
+    "drift_logged": true
+  },
+  "datasets": {
+    "users": {
+      "expected_rows": 4920,
+      "loaded_rows": 4920,
+      "missing_rows": 0,
+      "unexpected_rows": 0,
+      "value_mismatches": 0,
+      "duplicate_keys": 0,
+      "duplicates_planted": 0,
+      "faults_planted": 100,
+      "faults_caught": 100,
+      "faults_missed": 0,
+      "false_quarantines": 0,
+      "faults_by_kind": {
+        "null_required": 52,
+        "out_of_range": 48
+      }
+    },
+    "agent_interactions": {
+      "expected_rows": 24520,
+      "loaded_rows": 24520,
+      "missing_rows": 0,
+      "unexpected_rows": 0,
+      "value_mismatches": 0,
+      "duplicate_keys": 0,
+      "duplicates_planted": 500,
+      "faults_planted": 508,
+      "faults_caught": 508,
+      "faults_missed": 0,
+      "false_quarantines": 0,
+      "faults_by_kind": {
+        "orphan": 107,
+        "bad_type": 136,
+        "null_required": 122,
+        "out_of_range": 143
+      }
+    },
+    "events": {
+      "expected_rows": 93201,
+      "loaded_rows": 93201,
+      "missing_rows": 0,
+      "unexpected_rows": 0,
+      "value_mismatches": 0,
+      "duplicate_keys": 0,
+      "duplicates_planted": 2000,
+      "faults_planted": 7034,
+      "faults_caught": 7034,
+      "faults_missed": 0,
+      "false_quarantines": 0,
+      "faults_by_kind": {
+        "out_of_range": 480,
+        "orphan": 511,
+        "null_required": 469,
+        "bad_type": 474,
+        "drift": 5100
+      }
+    }
+  },
+  "late_updates": 240,
+  "runs": {
+    "recovery": {
+      "datasets": [
+        {
+          "dataset": "users",
+          "batches": 0,
+          "rows_in": 0,
+          "rows_loaded": 0,
+          "rows_quarantined": 0,
+          "seconds": 0.01,
+          "rows_per_second": 0
+        },
+        {
+          "dataset": "agent_interactions",
+          "batches": 0,
+          "rows_in": 0,
+          "rows_loaded": 0,
+          "rows_quarantined": 0,
+          "seconds": 0.01,
+          "rows_per_second": 0
+        },
+        {
+          "dataset": "events",
+          "batches": 0,
+          "rows_in": 0,
+          "rows_loaded": 0,
+          "rows_quarantined": 0,
+          "seconds": 0.02,
+          "rows_per_second": 0
+        }
+      ]
+    },
+    "rerun": {
+      "datasets": [
+        {
+          "dataset": "users",
+          "batches": 0,
+          "rows_in": 0,
+          "rows_loaded": 0,
+          "rows_quarantined": 0,
+          "seconds": 0.01,
+          "rows_per_second": 0
+        },
+        {
+          "dataset": "agent_interactions",
+          "batches": 0,
+          "rows_in": 0,
+          "rows_loaded": 0,
+          "rows_quarantined": 0,
+          "seconds": 0.0,
+          "rows_per_second": 0
+        },
+        {
+          "dataset": "events",
+          "batches": 0,
+          "rows_in": 0,
+          "rows_loaded": 0,
+          "rows_quarantined": 0,
+          "seconds": 0.01,
+          "rows_per_second": 0
+        }
+      ]
+    },
+    "late": {
+      "datasets": [
+        {
+          "dataset": "users",
+          "batches": 1,
+          "rows_in": 120,
+          "rows_loaded": 120,
+          "rows_quarantined": 0,
+          "seconds": 0.02,
+          "rows_per_second": 5775
+        },
+        {
+          "dataset": "agent_interactions",
+          "batches": 1,
+          "rows_in": 120,
+          "rows_loaded": 120,
+          "rows_quarantined": 0,
+          "seconds": 0.01,
+          "rows_per_second": 9173
+        },
+        {
+          "dataset": "events",
+          "batches": 0,
+          "rows_in": 0,
+          "rows_loaded": 0,
+          "rows_quarantined": 0,
+          "seconds": 0.02,
+          "rows_per_second": 0
+        }
+      ]
+    }
+  },
+  "drift": {
+    "renamed_column": "email",
+    "exit_code": 2,
+    "rows_before": 4920,
+    "rows_after": 4920,
+    "drift_logged": true
+  },
+  "seconds": 9.4
+}

@@ -1,0 +1,19 @@
+name: agent_interactions
+source:
+  kind: mongo
+  location: agent_interactions
+key: interaction_id
+cursor: updated_at
+fields:
+  interaction_id: {type: str}
+  user_id: {type: int, ref: users.user_id}
+  feature: {type: str, allowed: [chat, summarize, code, search]}
+  model: {type: str, allowed: [small, medium, large]}
+  latency_ms: {type: int, min: 0, max: 120000, path: metrics.latency_ms}
+  tokens_in: {type: int, min: 0, max: 200000, path: usage.tokens_in}
+  tokens_out: {type: int, min: 0, max: 50000, path: usage.tokens_out}
+  cost_usd: {type: float, min: 0, max: 50, path: usage.cost_usd}
+  rating: {type: int, nullable: true, allowed: [-1, 1]}
+  success: {type: bool}
+  created_at: {type: timestamp}
+  updated_at: {type: timestamp}

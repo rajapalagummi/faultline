@@ -1,0 +1,20 @@
+[project]
+name = "fl-ingest"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "faultline-core",
+    "psycopg[binary]>=3.2",
+    "pymongo>=4.8",
+    "azure-storage-blob>=12.20",
+]
+
+[project.scripts]
+fl-ingest = "fl_ingest.cli:main"
+
+[tool.uv.sources]
+faultline-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

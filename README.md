@@ -1,0 +1,136 @@
+# faultline · fl-ingest
+
+Contract-driven batch ingestion from PostgreSQL, MongoDB and Azure Blob Storage into a PostgreSQL warehouse, built to survive crashes, reruns, duplicates, bad rows and schema drift, and to prove it on every run.
+
+`fl-ingest` is tool 1 of **faultline**, a set of five standalone data engineering tools that an umbrella CLI can activate together:
+
+| # | Tool | Level | Status |
+|---|------|-------|--------|
+| 1 | `fl-ingest`: reliable batch ingestion | Beginner | **This release** |
+| 2 | `fl-stream`: product event streaming (Kafka, Spark Structured Streaming in Scala) | Intermediate | Planned |
+| 3 | `fl-model`: dimensional models and metric layer (dbt, BigQuery) | Advanced | Planned |
+| 4 | `fl-lake`: medallion lakehouse (Databricks, Delta Lake, PySpark) | Expert | Planned |
+| 5 | `fl-guard`: quality, lineage and observability control plane | Staff | Planned |
+
+## What it guarantees
+
+| Guarantee | How it is enforced |
+|-----------|--------------------|
+| A crash never leaves a partial load | Each batch (COPY to staging, quarantine, MERGE, watermark) runs in one transaction |
+| A rerun never duplicates rows | Batch IDs are deterministic, so a rerun replaces its own batch; MERGE upserts on the business key; files are tracked in a manifest |
+| No row is skipped at cursor boundaries | Incremental reads page on the pair (cursor, key), not the cursor alone |
+| Bad rows never reach the warehouse silently | Every row is checked against its contract; failures land in `fl.quarantine` with the reason and full payload |
+| Rows without a parent are caught | Stored procedures quarantine orphaned foreign keys in SQL before the MERGE |
+| Older data never overwrites newer data | MERGE only updates when the incoming cursor is newer |
+| Schema drift stops the load | A missing source column halts the dataset with exit code 2 and an audit record; a file with a renamed field is quarantined whole |
+| Failures are recorded, not lost | Stored procedures catch errors and return them; every batch outcome is written to `fl.load_audit` |
+
+## How it proves it
+
+`fl-ingest prove` builds a known-truth scenario and checks the warehouse against it:
+
+1. Generates users (Postgres), product events (JSON Lines files in Azure Blob) and AI agent interactions (nested MongoDB documents) from the contracts.
+2. Plants faults with a ground-truth label on each one: missing required values, out-of-range values, wrong types, orphaned foreign keys, duplicates, and one file with a renamed field.
+3. Kills the loader three times: in the middle of a COPY, after the MERGE, and just before commit.
+4. Recovers, then reruns to confirm nothing new loads.
+5. Applies late updates upstream, including fixes to rows that were quarantined earlier, and loads again.
+6. Renames a source column and confirms the load halts without touching the warehouse.
+7. Compares every warehouse row, value by value, and every quarantine entry against the ground truth, then writes `results/proof_<rows>.json`.
+
+| Check | Meaning |
+|-------|---------|
+| `no_missing_rows`, `no_unexpected_rows` | The warehouse holds exactly the clean keys |
+| `no_value_mismatches` | Every column equals its expected value, including late updates |
+| `no_duplicate_keys` | Planted duplicates and crash reruns produced one row per key |
+| `every_fault_quarantined`, `no_false_quarantines` | Each planted fault is caught once with the right reason, and nothing clean is rejected |
+| `drift_halted_load`, `drift_logged` | Schema drift stopped the load and was recorded |
+
+## Results
+
+Run `fl-ingest prove --rows 100000` and record the numbers from `results/proof_100000.json` here: rows per dataset, faults planted and caught, duplicates planted, and throughput from the recovery run.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    PG[(Postgres app.users)] --> X[extract: keyset on cursor, key]
+    MG[(MongoDB agent_interactions)] --> X
+    BL[(Azure Blob events/*.jsonl)] --> F[extract: unprocessed files]
+    X --> V[validate against contract]
+    F --> V
+    V -->|good rows, COPY| S[stg tables]
+    V -->|bad rows, COPY| Q[fl.quarantine]
+    S --> P[fl.merge_* procedures: orphan check, dedupe, MERGE]
+    P --> R[raw tables]
+    P --> Q
+    P --> A[fl.load_audit, fl.watermark, fl.file_manifest]
+```
+
+## Contracts
+
+One YAML file per dataset. Swap the files to point the tool at a different domain.
+
+```yaml
+name: agent_interactions
+source: {kind: mongo, location: agent_interactions}
+key: interaction_id
+cursor: updated_at
+fields:
+  interaction_id: {type: str}
+  user_id: {type: int, ref: users.user_id}
+  feature: {type: str, allowed: [chat, summarize, code, search]}
+  latency_ms: {type: int, min: 0, max: 120000, path: metrics.latency_ms}
+  cost_usd: {type: float, min: 0, max: 50, path: usage.cost_usd}
+  rating: {type: int, nullable: true, allowed: [-1, 1]}
+  updated_at: {type: timestamp}
+```
+
+## Quickstart
+
+```bash
+docker compose up -d postgres mongo azurite
+uv sync
+uv run fl-ingest prove --rows 100000
+uv run fl-ingest seed --rows 100000
+uv run fl-ingest init
+uv run fl-ingest run
+uv run fl-ingest status
+```
+
+| Command | Purpose |
+|---------|---------|
+| `init` | Create the schemas, tables and stored procedures from the contracts |
+| `run [--dataset NAME]` | Load everything new, parents first |
+| `seed` | Fill the sources with generated data and planted faults |
+| `prove` | Run the full crash and fault scenario and write the proof file |
+| `status` | Summarize `fl.load_audit` |
+
+Exit codes: 0 success, 2 schema drift, 3 load failure, 137 a planted crash.
+
+## Orchestration and shipping
+
+- **Airflow:** `dags/fl_ingest_dag.py` builds one task per contract and wires the parent tables first, hourly, with retries. Start it with `docker compose --profile airflow up -d` and open http://localhost:8080. The admin password is printed in the container logs.
+- **CI:** every push runs ruff, pyright, the unit tests, the full `prove` scenario against real Postgres, MongoDB and Azurite, and uploads the proof file.
+- **Release:** pushing a `v*` tag builds the `fl-ingest` image, pushes it to GitHub Container Registry, and creates a GitHub release.
+
+## Design decisions
+
+- **One transaction plus deterministic batch IDs.** With the transaction removed, the crash checks still pass because each rerun replaces its own batch. The transaction keeps the warehouse, quarantine, watermark and audit consistent at every moment, not only after a rerun.
+- **Orphan checks run in SQL, not Python,** so they scale with the warehouse instead of loading parent keys into memory.
+- **Additive drift is allowed; missing columns halt.** A new upstream column is ignored, but a missing column would load nulls, so the load stops.
+- **Generated SQL uses only identifiers validated against `^[a-z_][a-z0-9_]*$`** when the contract loads.
+
+## Limitations
+
+- A child row that arrives before its parent is quarantined as an orphan; there is no replay command yet.
+- MySQL sources and an SSIS package (which needs Windows) are planned.
+- Kubernetes deployment comes with the umbrella tool.
+- Throughput is single-node PostgreSQL. Scale-out belongs to `fl-lake`.
+
+## AI-assisted development
+
+Built with Claude Code. Every generated module was checked by:
+
+- **Type checking and linting:** pyright and ruff. Linting caught a variable that shadowed the SQL helper in the verifier.
+- **Unit tests:** including a property test that every planted fault is caught with exactly its labeled reason.
+- **Mutation tests on the proof itself:** disabling the allowed-values check made `prove` fail on `no_unexpected_rows` and `every_fault_quarantined`, confirming the proof detects real defects.

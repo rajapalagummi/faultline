@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fl
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U fl" --health-interval 5s --health-retries 10
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: docker run -d -p 10000:10000 mcr.microsoft.com/azure-storage/azurite azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck
+      - run: uv sync --python 3.12
+      - run: uv run ruff check . && uv run ruff format --check .
+      - run: uv run pyright
+      - run: psql -h localhost -U fl -d postgres -c "create database appdb" -c "create database warehouse"
+      - run: FL_INTEGRATION=1 uv run pytest -q
+      - run: uv run fl-ingest prove --rows 50000
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proof
+          path: results/proof_50000.json

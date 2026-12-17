@@ -1,0 +1,14 @@
+name: users
+source:
+  kind: postgres
+  location: app.users
+key: user_id
+cursor: updated_at
+fields:
+  user_id: {type: int}
+  email: {type: str}
+  platform: {type: str, allowed: [web, desktop, ios, android]}
+  plan: {type: str, allowed: [free, pro, team]}
+  country: {type: str, nullable: true}
+  signup_at: {type: timestamp}
+  updated_at: {type: timestamp}
