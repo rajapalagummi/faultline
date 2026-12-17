@@ -1,0 +1,20 @@
+[project]
+name = "fl-stream"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "faultline-core",
+    "psycopg[binary]>=3.2",
+    "confluent-kafka>=2.6",
+    "pyspark==4.0.*",
+]
+
+[project.scripts]
+fl-stream = "fl_stream.cli:main"
+
+[tool.uv.sources]
+faultline-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

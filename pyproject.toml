@@ -2,7 +2,7 @@
 name = "faultline"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["faultline-core", "fl-ingest"]
+dependencies = ["faultline-core", "fl-ingest", "fl-stream"]
 
 [tool.uv]
 package = false
@@ -13,6 +13,7 @@ members = ["packages/*"]
 [tool.uv.sources]
 faultline-core = { workspace = true }
 fl-ingest = { workspace = true }
+fl-stream = { workspace = true }
 
 [dependency-groups]
 dev = [

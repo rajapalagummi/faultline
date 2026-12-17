@@ -1,16 +1,20 @@
-# faultline · fl-ingest
+# faultline
 
-Contract-driven batch ingestion from PostgreSQL, MongoDB and Azure Blob Storage into a PostgreSQL warehouse, built to survive crashes, reruns, duplicates, bad rows and schema drift, and to prove it on every run.
+Contract-driven data engineering tools that are built to survive crashes, reruns, duplicates, bad rows, late data and schema drift, and that prove it on every run against planted ground truth.
 
-`fl-ingest` is tool 1 of **faultline**, a set of five standalone data engineering tools that an umbrella CLI can activate together:
+**faultline** is, a set of five standalone data engineering tools that an umbrella CLI can activate together:
 
 | # | Tool | Level | Status |
 |---|------|-------|--------|
-| 1 | `fl-ingest`: reliable batch ingestion | Beginner | **This release** |
-| 2 | `fl-stream`: product event streaming (Kafka, Spark Structured Streaming in Scala) | Intermediate | Planned |
+| 1 | `fl-ingest`: reliable batch ingestion | Beginner | **Released** |
+| 2 | `fl-stream`: product event streaming (Kafka, Spark Structured Streaming in Scala) | Intermediate | **Released** |
 | 3 | `fl-model`: dimensional models and metric layer (dbt, BigQuery) | Advanced | Planned |
 | 4 | `fl-lake`: medallion lakehouse (Databricks, Delta Lake, PySpark) | Expert | Planned |
 | 5 | `fl-guard`: quality, lineage and observability control plane | Staff | Planned |
+
+# fl-ingest
+
+Batch ingestion from PostgreSQL, MongoDB and Azure Blob Storage into a PostgreSQL warehouse.
 
 ## What it guarantees
 
@@ -134,3 +138,59 @@ Built with Claude Code. Every generated module was checked by:
 - **Type checking and linting:** pyright and ruff. Linting caught a variable that shadowed the SQL helper in the verifier.
 - **Unit tests:** including a property test that every planted fault is caught with exactly its labeled reason.
 - **Mutation tests on the proof itself:** disabling the allowed-values check made `prove` fail on `no_unexpected_rows` and `every_fault_quarantined`, confirming the proof detects real defects.
+
+# fl-stream
+
+Product events flow from an idempotent Java producer through Kafka into a Spark Structured Streaming job written in Scala. The job lands every valid event once, routes bad records to a dead-letter table and topic, and keeps exact one-minute counts per event and platform, deduplicated and watermarked.
+
+```mermaid
+flowchart LR
+    P[Java producer: acks=all, idempotent, keyed by user] --> K[(Kafka topic, 6 partitions)]
+    K --> Q1[Scala query 1: parse and validate against contract]
+    Q1 -->|valid| E[(stream.product_events)]
+    Q1 -->|invalid| D[(stream.product_events_dead_letter)]
+    Q1 -->|invalid| DT[(Kafka dead-letter topic)]
+    K --> Q2[Scala query 2: watermark, dedupe, 1-minute windows]
+    Q2 --> W[(stream.product_events_windows)]
+    E & D & W --- C[(stream.batch_commits)]
+```
+
+## What it guarantees
+
+| Guarantee | How it is enforced |
+|-----------|--------------------|
+| Each micro-batch lands exactly once, even after a crash | Kafka offsets live in Spark checkpoints; each sink claims its batch ID in `stream.batch_commits` inside the same Postgres transaction as the data, so a replayed batch is skipped |
+| Duplicates never inflate counts | `dropDuplicatesWithinWatermark` on the event key before aggregation, plus a primary key on the events table |
+| Late events within the watermark are counted in the right minute | Event-time windows with a 10-minute watermark |
+| Events later than the watermark are dropped and reported, not silently mixed in | Spark drops them; the proof checks that the reported drops equal the planted ones |
+| Bad records are never lost | Malformed JSON, missing values, wrong types and out-of-range values go to the dead-letter table with the exact reason, and to a dead-letter topic |
+| No data is lost when the producer retries | `enable.idempotence=true` and `acks=all` |
+
+## How it proves it
+
+`fl-stream prove` plants duplicates, events up to 5 minutes late, events hours late, malformed JSON and invalid values, then:
+
+1. Produces the first half and kills the Spark job with SIGKILL partway through.
+2. Restarts it from its checkpoint (optionally restarting the Kafka broker too with `--restart-broker "docker compose restart kafka"`) and produces the second half.
+3. Produces the too-late events and a final event that closes every open window.
+4. Compares every landed event, every dead-letter reason and every window count and total against the ground truth, and records latency and throughput in `results/stream_proof_<rows>.json`.
+
+The validation and window logic in `StreamJob.scala` was also checked on Spark 4.0 against 20,000 generated events using a file source in place of Kafka. All 19,701 valid events, all 500 dead-letter reasons and all 11,396 windows matched the planted truth, and all 100 too-late events were reported as dropped.
+
+## Running it
+
+```bash
+brew install openjdk@17 maven
+docker compose up -d postgres kafka
+mvn -q -f jvm/pom.xml package
+uv sync
+uv run fl-stream prove --rows 50000
+uv run fl-stream init
+uv run fl-stream run
+```
+
+## Limitations
+
+- The dead-letter topic is at-least-once; the dead-letter table is exactly-once.
+- Each micro-batch is collected to the driver before the Postgres write, so `--max-offsets` bounds batch size; scale-out writes belong to `fl-lake`.
+- Runs on local Spark (`local[2]`).

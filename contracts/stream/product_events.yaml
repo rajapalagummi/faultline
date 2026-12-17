@@ -1,0 +1,21 @@
+name: product_events
+source:
+  kind: kafka
+  location: product-events
+key: event_id
+fields:
+  event_id: {type: str}
+  user_id: {type: int}
+  event_name: {type: str, allowed: [app_open, onboarding_step, feature_use, agent_request, upgrade_click, logout]}
+  platform: {type: str, allowed: [web, desktop, ios, android]}
+  app_version: {type: str}
+  session_id: {type: str, nullable: true}
+  duration_ms: {type: int, min: 0, max: 600000}
+  event_time: {type: timestamp}
+stream:
+  event_time: event_time
+  partition_key: user_id
+  watermark: 10 minutes
+  window: 1 minute
+  dimensions: [event_name, platform]
+  measure: duration_ms

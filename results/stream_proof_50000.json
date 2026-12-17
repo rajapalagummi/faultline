@@ -1,0 +1,69 @@
+{
+  "rows": 50000,
+  "fault_rate": 0.02,
+  "seed": 7,
+  "topic": "product-events-prove-1797501389",
+  "passed": true,
+  "checks": {
+    "producer_no_failures": true,
+    "job_killed_mid_stream": true,
+    "stream_finished": true,
+    "no_missing_events": true,
+    "no_unexpected_events": true,
+    "no_value_mismatches": true,
+    "dead_letter_exactly_once": true,
+    "windows_exact": true,
+    "too_late_dropped": true
+  },
+  "planted": {
+    "events_sent": 51501,
+    "duplicates": 1000,
+    "late_within_watermark": 1000,
+    "too_late": 250,
+    "malformed": 250,
+    "invalid_values": 1000
+  },
+  "events_at_crash": 9538,
+  "broker_restarted": true,
+  "stalled": null,
+  "report": {
+    "expected_events": 49251,
+    "loaded_events": 49251,
+    "missing_events": 0,
+    "unexpected_events": 0,
+    "value_mismatches": 0,
+    "dead_letter_expected": 1250,
+    "dead_letter_loaded": 1250,
+    "dead_letter_missing": 0,
+    "dead_letter_extra": 0,
+    "windows_expected": 28427,
+    "windows_loaded": 28427,
+    "windows_wrong": 0,
+    "windows_unexpected": 0,
+    "dropped_by_watermark": 250,
+    "latency_ms_p50": 23611.3,
+    "latency_ms_p95": 34523.1,
+    "spark_rows_per_second": 4331.7
+  },
+  "producer": [
+    {
+      "sent": 25625,
+      "failed": 0,
+      "seconds": 0.47,
+      "events_per_second": 54304
+    },
+    {
+      "sent": 25625,
+      "failed": 0,
+      "seconds": 3.48,
+      "events_per_second": 7371
+    },
+    {
+      "sent": 251,
+      "failed": 0,
+      "seconds": 0.4,
+      "events_per_second": 625
+    }
+  ],
+  "seconds": 57.5
+}

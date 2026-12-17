@@ -5,7 +5,7 @@ from pathlib import Path
 import yaml
 
 TYPES = ("int", "float", "str", "bool", "timestamp")
-KINDS = ("postgres", "mongo", "blob")
+KINDS = ("postgres", "mongo", "blob", "kafka")
 IDENT = re.compile(r"^[a-z_][a-z0-9_]*$")
 
 
@@ -71,7 +71,7 @@ def load(path: Path) -> Contract:
         problems.append(f"key {c.key} is not a field")
     if c.cursor is not None and c.cursor not in c.columns:
         problems.append(f"cursor {c.cursor} is not a field")
-    if c.kind != "blob" and c.cursor is None:
+    if c.kind in ("postgres", "mongo") and c.cursor is None:
         problems.append(f"{c.kind} sources need a cursor")
     if problems:
         raise ValueError(f"{path.name}: {'; '.join(problems)}")
